@@ -1,0 +1,28 @@
+# HealthSync
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+local.properties
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# Signing
+*.jks
+*.keystore
+
+# Debug files
+*.hprof
+
+# Build output (contains compiled secrets)
+build/
+app/build/
+
+# Samsung SDK demo files (not for distribution)
+demo/
+
+# APK
+*.apk
+*.aab
