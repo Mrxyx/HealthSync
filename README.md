@@ -24,8 +24,8 @@
 <table>
   <tr>
     <td align="center"><img src="screenshots/healthsync_main.jpg" width="200"/><br/><b>HealthSync 主界面</b></td>
-    <td align="center"><img src="screenshots/samsung_health.jpg" width="200"/><br/><b>Samsung Health 数据</b></td>
-    <td align="center"><img src="screenshots/strava_synced.jpg" width="200"/><br/><b>Strava 同步结果</b></td>
+    <td align="center"><img src="screenshots/samsung_health.jpg" width="200"/><br/><b>Samsung Health 授权</b></td>
+    <td align="center"><img src="screenshots/strava_synced.jpg" width="200"/><br/><b>Strava 授权</b></td>
   </tr>
 </table>
 
