@@ -18,6 +18,7 @@
 - ✅ 手动单个同步或批量同步
 - ✅ 后台自动定期同步
 - ✅ 同步状态追踪和错误重试
+- ✅ 将运动、睡眠、步数和心率导出为文件，供 AI、脚本或其他应用使用
 
 ## 截图展示
 
@@ -98,7 +99,18 @@ export default {
 
 在 Samsung Health 应用中启用开发者模式以进行测试。
 
-### 5. 构建项目
+### 5. 安装 Rust 工具链
+
+导出文件由 `rust/health-export` 中的 Rust 库生成，构建前需要：
+
+```bash
+rustup target add aarch64-linux-android armv7-linux-androideabi
+cargo install cargo-ndk
+```
+
+还需要在 Android Studio 的 SDK Manager 中安装 NDK（建议 r28 或更高版本）。
+
+### 6. 构建项目
 
 ```bash
 ./gradlew assembleDebug
@@ -112,6 +124,21 @@ export default {
 4. 完成 Strava OAuth 授权
 5. 点击刷新按钮发现新运动
 6. 点击单个运动的上传按钮，或使用"同步全部"批量上传
+
+## 导出健康数据
+
+连接三星健康后，在"导出健康数据"卡片中选择一个文件夹。首次导出读取全部历史记录，之后只更新有变化的部分。
+
+| 文件 | 内容 |
+|------|------|
+| `summary/2026-12-27.md` | 一天的可读摘要，适合直接交给 AI |
+| `records/2026-12.jsonl` | 当月全部记录，每行一条 JSON |
+| `samples/exercise-….jsonl`、`samples/heart_rate-2026-12-27.jsonl` | 逐点心率、步频、速度、功率 |
+| `routes/exercise-….gpx` | GPS 轨迹，会暴露你的住址，分享前请注意 |
+
+所有记录使用相同的外层字段（`id`、`kind`、`source`、`start`、`end`、`updated_at`），只有 `data` 随类型变化，单位写在字段名中。
+
+> 未经三星合作伙伴审核的版本，只能在三星健康的开发者模式（开启 "Developer Mode for Data Read"）下读取数据。
 
 ## 项目结构
 

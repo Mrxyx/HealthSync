@@ -3,4 +3,8 @@
     <include domain="sharedpref" path="." />
     <exclude domain="no_backup" path="." />
     <include domain="database" path="." />
+    <!-- Health data stays out of backups; the app can read it again. -->
+    <exclude domain="database" path="health_records.db" />
+    <exclude domain="database" path="health_records.db-wal" />
+    <exclude domain="database" path="health_records.db-shm" />
 </full-backup-content>

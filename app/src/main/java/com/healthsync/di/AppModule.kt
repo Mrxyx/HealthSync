@@ -3,6 +3,8 @@ package com.healthsync.di
 import android.content.Context
 import androidx.room.Room
 import com.healthsync.BuildConfig
+import com.healthsync.data.local.HealthRecordDao
+import com.healthsync.data.local.HealthRecordDatabase
 import com.healthsync.data.local.HealthSyncDatabase
 import com.healthsync.data.local.SyncedExerciseDao
 import com.healthsync.strava.api.StravaApi
@@ -73,5 +75,21 @@ object AppModule {
     @Singleton
     fun provideSyncedExerciseDao(database: HealthSyncDatabase): SyncedExerciseDao {
         return database.syncedExerciseDao()
+    }
+
+    @Provides
+    @Singleton
+    fun provideHealthRecordDatabase(@ApplicationContext context: Context): HealthRecordDatabase {
+        return Room.databaseBuilder(
+            context,
+            HealthRecordDatabase::class.java,
+            HealthRecordDatabase.FILE_NAME
+        ).build()
+    }
+
+    @Provides
+    @Singleton
+    fun provideHealthRecordDao(database: HealthRecordDatabase): HealthRecordDao {
+        return database.healthRecordDao()
     }
 }

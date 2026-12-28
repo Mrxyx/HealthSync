@@ -40,10 +40,8 @@ class SamsungHealthRepository @Inject constructor(
         startTime: LocalDateTime,
         endTime: LocalDateTime
     ): Result<List<ExerciseData>> {
-        val dataStore = connectionManager.getDataStore()
-            ?: return Result.failure(SamsungHealthException("Not connected to Samsung Health"))
-
         return try {
+            val dataStore = connectionManager.requireDataStore()
             val exercises = readExercisesFromStore(dataStore, startTime, endTime)
             Log.i(tag, "Read ${exercises.size} exercises from Samsung Health")
             Result.success(exercises)

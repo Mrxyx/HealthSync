@@ -1,0 +1,31 @@
+[package]
+name = "health-export"
+version = "0.1.0"
+edition = "2021"
+description = "Turns stored health records into daily summaries, JSON Lines and GPX files"
+license = "MIT"
+publish = false
+
+[lib]
+name = "health_export"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+# Only needed on the computer that generates the Kotlin bindings.
+bindgen = ["uniffi/cli"]
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+thiserror = "2"
+uniffi = "0.33"
+
+[profile.release]
+lto = true
+strip = "debuginfo"

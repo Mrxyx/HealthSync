@@ -7,6 +7,11 @@
 # Keep Strava API models
 -keep class com.healthsync.strava.api.** { *; }
 
+# Rust export library: JNA finds these classes and fields by name
+-keep class com.sun.jna.** { *; }
+-keep class com.healthsync.export.rust.** { *; }
+-dontwarn java.awt.**
+
 # Retrofit
 -keepattributes Signature
 -keepattributes Exceptions

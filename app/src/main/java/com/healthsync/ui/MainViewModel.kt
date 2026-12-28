@@ -1,10 +1,17 @@
 package com.healthsync.ui
 
 import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.WorkManager
+import com.healthsync.data.local.ExportResult
 import com.healthsync.data.local.SyncedExerciseEntity
 import com.healthsync.data.local.SettingsRepository
+import com.healthsync.export.ExportWorker
+import com.healthsync.export.HealthRecordStore
 import com.healthsync.samsung.ConnectionState
 import com.healthsync.samsung.SamsungHealthConnectionManager
 import com.healthsync.strava.AthleteInfo
@@ -14,10 +21,12 @@ import com.healthsync.sync.SyncStats
 import com.healthsync.sync.SyncWorker
 import com.samsung.android.sdk.health.data.HealthDataStore
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -27,7 +36,9 @@ class MainViewModel @Inject constructor(
     private val samsungHealthConnectionManager: SamsungHealthConnectionManager,
     private val stravaAuthManager: StravaAuthManager,
     private val syncManager: SyncManager,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val healthRecordStore: HealthRecordStore,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
     // Samsung Health connection state
@@ -55,6 +66,21 @@ class MainViewModel @Inject constructor(
 
     // Auto-sync enabled
     val autoSyncEnabled: StateFlow<Boolean> = settingsRepository.autoSyncEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    // Export to files
+    val exportFolder: StateFlow<String?> = settingsRepository.exportFolder
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val dailyExportEnabled: StateFlow<Boolean> = settingsRepository.dailyExportEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    val lastExport: StateFlow<ExportResult?> = settingsRepository.lastExport
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val isExporting: StateFlow<Boolean> = WorkManager.getInstance(appContext)
+        .getWorkInfosForUniqueWorkFlow(ExportWorker.MANUAL_WORK)
+        .map { infos -> infos.any { !it.state.isFinished } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     init {
@@ -191,6 +217,31 @@ class MainViewModel @Inject constructor(
             } else {
                 SyncWorker.cancel(context)
             }
+        }
+    }
+
+    /**
+     * Remember the folder the user picked and fill it
+     */
+    fun chooseExportFolder(folder: Uri) {
+        // Keeps the permission after a restart, so that the daily export can write.
+        appContext.contentResolver.takePersistableUriPermission(
+            folder,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        )
+        viewModelScope.launch {
+            settingsRepository.setExportFolder(folder.toString())
+            healthRecordStore.exportEverythingAgain()
+            ExportWorker.runNow(appContext)
+        }
+    }
+
+    fun exportNow() = ExportWorker.runNow(appContext)
+
+    fun toggleDailyExport(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setDailyExportEnabled(enabled)
+            ExportWorker.setDaily(appContext, enabled)
         }
     }
 

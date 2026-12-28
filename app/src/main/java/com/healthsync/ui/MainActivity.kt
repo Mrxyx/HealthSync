@@ -5,7 +5,10 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
+import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -28,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.healthsync.data.local.ExportResult
 import com.healthsync.data.local.SyncedExerciseEntity
 import com.healthsync.data.model.ExerciseType
 import com.healthsync.data.model.SyncStatus
@@ -102,6 +106,14 @@ fun MainScreen(
     val uiState by viewModel.uiState.collectAsState()
     val syncStats by viewModel.syncStats.collectAsState()
     val autoSyncEnabled by viewModel.autoSyncEnabled.collectAsState()
+
+    val exportFolder by viewModel.exportFolder.collectAsState()
+    val dailyExportEnabled by viewModel.dailyExportEnabled.collectAsState()
+    val lastExport by viewModel.lastExport.collectAsState()
+    val isExporting by viewModel.isExporting.collectAsState()
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        uri?.let { viewModel.chooseExportFolder(it) }
+    }
 
     // Show snackbars for messages and errors
     val snackbarHostState = remember { SnackbarHostState() }
@@ -198,6 +210,21 @@ fun MainScreen(
                     onConnect = onStravaConnect,
                     onDisconnect = { viewModel.disconnectStrava() }
                 )
+            }
+
+            // Export to files
+            if (samsungHealthState is ConnectionState.Connected) {
+                item {
+                    ExportCard(
+                        folder = exportFolder,
+                        isExporting = isExporting,
+                        lastExport = lastExport,
+                        dailyEnabled = dailyExportEnabled,
+                        onChooseFolder = { folderPicker.launch(null) },
+                        onExport = { viewModel.exportNow() },
+                        onToggleDaily = { viewModel.toggleDailyExport(it) }
+                    )
+                }
             }
 
             // Stats card
@@ -368,6 +395,78 @@ fun StatItem(label: String, count: Int, color: Color) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+@Composable
+fun ExportCard(
+    folder: String?,
+    isExporting: Boolean,
+    lastExport: ExportResult?,
+    dailyEnabled: Boolean,
+    onChooseFolder: () -> Unit,
+    onExport: () -> Unit,
+    onToggleDaily: (Boolean) -> Unit
+) {
+    val timeFormatter = remember { DateTimeFormatter.ofPattern("MM/dd HH:mm") }
+    val folderName = remember(folder) {
+        folder?.let { DocumentsContract.getTreeDocumentId(Uri.parse(it)).substringAfter(':').ifEmpty { "/" } }
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                "导出健康数据",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                if (folderName == null) "将运动、睡眠、步数和心率保存为文件，供 AI 或其他应用使用" else "文件夹：$folderName",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            lastExport?.let { result ->
+                val time = timeFormatter.format(Instant.ofEpochMilli(result.atMs).atZone(ZoneId.systemDefault()))
+                Text(
+                    if (result.error == null) "上次导出：$time" else "导出失败（$time）：${result.error}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (result.error == null) MaterialTheme.colorScheme.onSurfaceVariant else StatusError
+                )
+            }
+
+            Row(
+                modifier = Modifier.padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (folder != null) {
+                    Button(onClick = onExport, enabled = !isExporting) {
+                        Text(if (isExporting) "正在导出…" else "立即导出")
+                    }
+                }
+                OutlinedButton(onClick = onChooseFolder, enabled = !isExporting) {
+                    Text(if (folder == null) "选择文件夹" else "更换文件夹")
+                }
+            }
+
+            if (folder != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "每天自动导出",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Switch(checked = dailyEnabled, onCheckedChange = onToggleDaily)
+                }
+            }
+        }
     }
 }
 

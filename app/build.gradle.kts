@@ -9,6 +9,10 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+val rustCrate = rootProject.layout.projectDirectory.dir("rust/health-export")
+val rustLibraries = layout.buildDirectory.dir("generated/rust/jniLibs")
+val rustBindings = layout.buildDirectory.dir("generated/rust/kotlin")
+
 android {
     namespace = "com.healthsync"
     compileSdk = 34
@@ -52,6 +56,9 @@ android {
         manifestPlaceholders["stravaRedirectPath"] = parsedRedirect.path.takeIf { path -> path.isNotBlank() } ?: "/"
     }
 
+    sourceSets["main"].jniLibs.srcDir(rustLibraries)
+    sourceSets["main"].kotlin.srcDir(rustBindings)
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -87,7 +94,47 @@ android {
     }
 }
 
+// The Rust library in rust/health-export builds the exported files.
+// Needs Rust, cargo-ndk and the Android NDK; see README.
+val buildRustLibraries by tasks.registering(Exec::class) {
+    inputs.dir(rustCrate.dir("src"))
+    inputs.files(rustCrate.file("Cargo.toml"), rustCrate.file("Cargo.lock"))
+    outputs.dir(rustLibraries)
+    workingDir(rustCrate)
+    environment("ANDROID_HOME", android.sdkDirectory.path)
+    commandLine(
+        "cargo", "ndk",
+        "--target", "arm64-v8a",
+        "--target", "armeabi-v7a",
+        "--platform", android.defaultConfig.minSdk.toString(),
+        "--output-dir", rustLibraries.get().asFile.path,
+        "build", "--release", "--locked"
+    )
+}
+
+// UniFFI reads the finished library and writes the Kotlin code that calls it.
+val generateRustBindings by tasks.registering(Exec::class) {
+    dependsOn(buildRustLibraries)
+    inputs.dir(rustLibraries)
+    inputs.file(rustCrate.file("uniffi.toml"))
+    outputs.dir(rustBindings)
+    workingDir(rustCrate)
+    commandLine(
+        "cargo", "run", "--quiet", "--locked", "--features", "bindgen", "--bin", "uniffi-bindgen", "--",
+        "generate", rustLibraries.get().file("arm64-v8a/libhealth_export.so").asFile.path,
+        "--language", "kotlin", "--no-format",
+        "--out-dir", rustBindings.get().asFile.path
+    )
+}
+
+tasks.named("preBuild") {
+    dependsOn(generateRustBindings)
+}
+
 dependencies {
+    // Calls into the Rust export library
+    implementation("net.java.dev.jna:jna:5.17.0@aar")
+
     // Samsung Health Data SDK - Add the AAR file to app/libs/
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))
     

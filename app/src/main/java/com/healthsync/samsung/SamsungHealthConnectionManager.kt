@@ -65,12 +65,15 @@ class SamsungHealthConnectionManager @Inject constructor(
             // Build permission set for exercise data
             // Note: The exact API may vary based on SDK version
             // See: https://developer.samsung.com/health/data/guide/requesting-permissions.html
-            val permissions = buildExercisePermissions()
+            val required = buildExercisePermissions()
+
+            // Sleep and steps are only used by the export, so refusing them does not block Strava.
+            val wanted = required + HealthRecordReader.PERMISSIONS.values
+
+            val grantedPermissions = dataStore.requestPermissions(wanted, activity)
             
-            val grantedPermissions = dataStore.requestPermissions(permissions, activity)
-            
-            if (grantedPermissions.containsAll(permissions)) {
-                Log.i(tag, "All required permissions granted")
+            if (grantedPermissions.containsAll(required)) {
+                Log.i(tag, "Granted ${grantedPermissions.size} of ${wanted.size} permissions")
                 Result.success(true)
             } else {
                 Log.w(tag, "Some permissions not granted")
@@ -111,6 +114,12 @@ class SamsungHealthConnectionManager @Inject constructor(
      * Get current HealthDataStore if connected
      */
     fun getDataStore(): HealthDataStore? = healthDataStore
+
+    /**
+     * Get the HealthDataStore, connecting first if needed.
+     * Background work can start in a fresh process where nothing has connected yet.
+     */
+    suspend fun requireDataStore(): HealthDataStore = healthDataStore ?: connect().getOrThrow()
 }
 
 /**
