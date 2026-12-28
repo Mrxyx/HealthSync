@@ -157,7 +157,10 @@ class StravaAuthManager @Inject constructor(
             val prefs = context.stravaDataStore.data.first()
             val accessToken = prefs[PreferencesKeys.ACCESS_TOKEN]
 
-            // Revoke token on Strava's side
+            // Disconnect here first, so that a slow network does not hold it up
+            context.stravaDataStore.edit { it.clear() }
+
+            // Then revoke the token on Strava's side
             if (accessToken != null) {
                 try {
                     stravaApi.deauthorize(accessToken)
@@ -165,9 +168,6 @@ class StravaAuthManager @Inject constructor(
                     Log.w(tag, "Failed to deauthorize on Strava", e)
                 }
             }
-
-            // Clear local storage
-            context.stravaDataStore.edit { it.clear() }
             Log.i(tag, "Logged out from Strava")
             Result.success(Unit)
         } catch (e: Exception) {

@@ -25,12 +25,16 @@ class FakeSamsungHealth {
     val changes = mutableMapOf<String, List<Change<DataPoint>>>()
     val steps = mutableMapOf<LocalDate, Long>()
 
+    /** The calls the app made, in order. */
+    val calls = mutableListOf<String>()
+
     /** Fails the read of this type once, as if Android had stopped the app. */
     var failOnce: String? = null
 
     val store: HealthDataStore = Proxy.newProxyInstance(
         javaClass.classLoader, arrayOf(HealthDataStore::class.java)
     ) { _, method, args ->
+        calls += method.name
         when (method.name) {
             "getGrantedPermissions" -> args[0]
             "readData" -> {

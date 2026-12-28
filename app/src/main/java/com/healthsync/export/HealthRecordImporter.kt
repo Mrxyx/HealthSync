@@ -23,15 +23,21 @@ class HealthRecordImporter @Inject constructor(
     private val dao: HealthRecordDao
 ) {
     /** @return the kinds that could be read. */
-    suspend fun importAll(): Set<String> {
+    suspend fun importAll(onProgress: suspend (ExportProgress) -> Unit = {}): Set<String> {
         val kinds = reader.readableKinds()
-        for (kind in kinds) {
-            if (kind == RecordKind.STEPS) importSteps() else importEntries(kind)
+        kinds.forEachIndexed { index, kind ->
+            var count = 0
+            suspend fun report(added: Int, readTo: String?) {
+                count += added
+                onProgress(ExportProgress.Reading(kind, index + 1, kinds.size, count, readTo))
+            }
+            report(0, null)
+            if (kind == RecordKind.STEPS) importSteps(::report) else importEntries(kind, ::report)
         }
         return kinds
     }
 
-    private suspend fun importEntries(kind: String) {
+    private suspend fun importEntries(kind: String, report: suspend (Int, String?) -> Unit) {
         var state = dao.importState(kind) ?: ImportStateEntity(
             kind = kind,
             changesSinceMs = Instant.now().toEpochMilli(),
@@ -47,6 +53,7 @@ class HealthRecordImporter @Inject constructor(
                     state = state.copy(historyReadTo = lastStart.toString())
                     dao.saveImportState(state)
                 }
+                report(page.upserts.size, lastStart?.toLocalDate()?.toString())
             }
             state = state.copy(historyDone = true)
             dao.saveImportState(state)
@@ -54,11 +61,14 @@ class HealthRecordImporter @Inject constructor(
 
         val readAt = Instant.now()
         val since = Instant.ofEpochMilli(state.changesSinceMs).minus(OVERLAP)
-        reader.readChanges(kind, since) { store.apply(it) }
+        reader.readChanges(kind, since) {
+            store.apply(it)
+            report(it.upserts.size, null)
+        }
         dao.saveImportState(state.copy(changesSinceMs = readAt.toEpochMilli()))
     }
 
-    private suspend fun importSteps() {
+    private suspend fun importSteps(report: suspend (Int, String?) -> Unit) {
         val today = LocalDate.now()
         val readTo = dao.importState(RecordKind.STEPS)?.historyReadTo?.let(LocalDate::parse)
 
@@ -74,6 +84,7 @@ class HealthRecordImporter @Inject constructor(
             dao.saveImportState(
                 ImportStateEntity(RecordKind.STEPS, Instant.now().toEpochMilli(), to.toString(), to == today)
             )
+            report(days.size, to.toString())
             from = to.plusDays(1)
         }
     }

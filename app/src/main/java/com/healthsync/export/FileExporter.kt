@@ -25,9 +25,14 @@ class FileExporter @Inject constructor(
      *
      * @return the number of days that were written.
      */
-    suspend fun exportPending(folder: ExportFolder): Int {
+    suspend fun exportPending(
+        folder: ExportFolder,
+        onProgress: suspend (ExportProgress) -> Unit = {}
+    ): Int {
         var days = 0
-        for (encoded in dao.pendingExports()) {
+        val tasks = dao.pendingExports()
+        tasks.forEachIndexed { index, encoded ->
+            onProgress(ExportProgress.Writing(index, tasks.size))
             when (val task = ExportTask.decode(encoded)) {
                 is ExportTask.Delete -> folder.delete(task.path)
                 is ExportTask.Day -> {

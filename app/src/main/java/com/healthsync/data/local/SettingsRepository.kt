@@ -14,6 +14,8 @@ import javax.inject.Singleton
 
 val Context.settingsDataStore by preferencesDataStore(name = "settings")
 internal val AUTO_SYNC_ENABLED_KEY = booleanPreferencesKey("auto_sync_enabled")
+private val SAMSUNG_CONNECTED_KEY = booleanPreferencesKey("samsung_connected")
+private val EXERCISES_CHECKED_KEY = longPreferencesKey("exercises_checked_at")
 private val EXPORT_FOLDER_KEY = stringPreferencesKey("export_folder")
 private val DAILY_EXPORT_KEY = booleanPreferencesKey("daily_export_enabled")
 private val EXPORT_TIME_KEY = longPreferencesKey("last_export_at")
@@ -34,6 +36,20 @@ class SettingsRepository @Inject constructor(
         context.settingsDataStore.edit { prefs ->
             prefs[AUTO_SYNC_ENABLED_KEY] = enabled
         }
+    }
+
+    /** Whether the user connected (true) or disconnected (false) Samsung Health. Null before either. */
+    val samsungConnected: Flow<Boolean?> = context.settingsDataStore.data.map { it[SAMSUNG_CONNECTED_KEY] }
+
+    /** When Samsung Health was last checked for new exercises. Null before the first full read. */
+    val exercisesCheckedAt: Flow<Long?> = context.settingsDataStore.data.map { it[EXERCISES_CHECKED_KEY] }
+
+    suspend fun setSamsungConnected(connected: Boolean) {
+        context.settingsDataStore.edit { it[SAMSUNG_CONNECTED_KEY] = connected }
+    }
+
+    suspend fun setExercisesCheckedAt(atMs: Long) {
+        context.settingsDataStore.edit { it[EXERCISES_CHECKED_KEY] = atMs }
     }
 
     /** Address of the folder the user picked for exports, or null before they picked one. */
