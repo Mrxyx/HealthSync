@@ -30,9 +30,18 @@ fn run() -> HealthRecord {
 
 #[test]
 fn records_are_one_json_object_per_line_oldest_first() {
-    let steps = record("samsung_health:steps:2026-12-27", "steps", MIDNIGHT, MIDNIGHT + 24 * HOUR, r#"{"count":9000}"#);
+    let steps = record(
+        "samsung_health:steps:2026-12-27",
+        "steps",
+        MIDNIGHT,
+        MIDNIGHT + 24 * HOUR,
+        r#"{"count":9000}"#,
+    );
     let text = render_records(vec![run(), steps]).unwrap();
-    let lines: Vec<Value> = text.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    let lines: Vec<Value> = text
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
 
     assert_eq!(lines.len(), 2);
     assert_eq!(lines[0]["kind"], "steps");
@@ -44,30 +53,66 @@ fn records_are_one_json_object_per_line_oldest_first() {
 
 #[test]
 fn an_unknown_kind_is_exported_without_code_changes() {
-    let meal = record("me:1", "meal", MIDNIGHT, MIDNIGHT, r#"{"title":"Rice","energy_kcal":200}"#);
-    assert!(render_records(vec![meal.clone()]).unwrap().contains(r#""kind":"meal""#));
+    let meal = record(
+        "me:1",
+        "meal",
+        MIDNIGHT,
+        MIDNIGHT,
+        r#"{"title":"Rice","energy_kcal":200}"#,
+    );
+    assert!(render_records(vec![meal.clone()])
+        .unwrap()
+        .contains(r#""kind":"meal""#));
     render_day_summary("2026-12-27".into(), vec![meal]).unwrap();
 }
 
 #[test]
 fn bad_records_are_rejected_by_id() {
     let backwards = record("bad-1", "exercise", 10, 5, "{}");
-    assert!(render_records(vec![backwards]).unwrap_err().to_string().contains("bad-1"));
+    assert!(render_records(vec![backwards])
+        .unwrap_err()
+        .to_string()
+        .contains("bad-1"));
     let not_object = record("bad-2", "exercise", 0, 5, "[1]");
-    assert!(render_records(vec![not_object]).unwrap_err().to_string().contains("bad-2"));
+    assert!(render_records(vec![not_object])
+        .unwrap_err()
+        .to_string()
+        .contains("bad-2"));
 }
 
 #[test]
 fn summary_covers_every_kind() {
     let sleep = record(
-        "s", "sleep", MIDNIGHT - HOUR, MIDNIGHT + 6 * HOUR,
+        "s",
+        "sleep",
+        MIDNIGHT - HOUR,
+        MIDNIGHT + 6 * HOUR,
         r#"{"duration_s":25200,"score":82,"deep_s":3600,"rem_s":5400}"#,
     );
-    let steps = record("st", "steps", MIDNIGHT, MIDNIGHT + 24 * HOUR, r#"{"count":9000}"#);
-    let hr1 = record("h1", "heart_rate", MIDNIGHT, MIDNIGHT + HOUR, r#"{"mean_bpm":60.0,"min_bpm":50.0,"max_bpm":70.0,"sample_count":3}"#);
-    let hr2 = record("h2", "heart_rate", MIDNIGHT + HOUR, MIDNIGHT + 2 * HOUR, r#"{"mean_bpm":100.0,"sample_count":1}"#);
+    let steps = record(
+        "st",
+        "steps",
+        MIDNIGHT,
+        MIDNIGHT + 24 * HOUR,
+        r#"{"count":9000}"#,
+    );
+    let hr1 = record(
+        "h1",
+        "heart_rate",
+        MIDNIGHT,
+        MIDNIGHT + HOUR,
+        r#"{"mean_bpm":60.0,"min_bpm":50.0,"max_bpm":70.0,"sample_count":3}"#,
+    );
+    let hr2 = record(
+        "h2",
+        "heart_rate",
+        MIDNIGHT + HOUR,
+        MIDNIGHT + 2 * HOUR,
+        r#"{"mean_bpm":100.0,"sample_count":1}"#,
+    );
 
-    let text = render_day_summary("2026-12-27".into(), vec![run(), hr2, hr1, steps, sleep]).unwrap();
+    let text =
+        render_day_summary("2026-12-27".into(), vec![run(), hr2, hr1, steps, sleep]).unwrap();
     assert_eq!(
         text,
         "# 2026-12-27, Sunday\n\
@@ -80,7 +125,9 @@ fn summary_covers_every_kind() {
 
 #[test]
 fn summary_of_an_empty_day_says_so() {
-    assert!(render_day_summary("2026-12-27".into(), vec![]).unwrap().contains("No records"));
+    assert!(render_day_summary("2026-12-27".into(), vec![])
+        .unwrap()
+        .contains("No records"));
     assert!(render_day_summary("27/12/2026".into(), vec![]).is_err());
 }
 
@@ -106,6 +153,8 @@ fn gpx_escapes_names_and_keeps_altitude_optional() {
     let route = r#"{"fields":["t_ms","latitude","longitude","altitude_m"],"rows":[[1798300800000,31.2,121.5,4.5],[1798300801000,31.3,121.6,null]]}"#;
     let gpx = render_gpx("A & <B>".into(), "running".into(), route.into()).unwrap();
     assert!(gpx.contains("<name>A &amp; &lt;B&gt;</name>"));
-    assert!(gpx.contains("<trkpt lat=\"31.2\" lon=\"121.5\"><ele>4.5</ele><time>2026-12-26T16:00:00Z</time></trkpt>"));
+    assert!(gpx.contains(
+        "<trkpt lat=\"31.2\" lon=\"121.5\"><ele>4.5</ele><time>2026-12-26T16:00:00Z</time></trkpt>"
+    ));
     assert!(gpx.contains("<trkpt lat=\"31.3\" lon=\"121.6\"><time>"));
 }

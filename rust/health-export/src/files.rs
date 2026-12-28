@@ -69,11 +69,16 @@ impl SampleTable {
 }
 
 fn invalid(reason: impl Into<String>) -> ExportError {
-    ExportError::InvalidSamples { reason: reason.into() }
+    ExportError::InvalidSamples {
+        reason: reason.into(),
+    }
 }
 
 fn row_time(row: &[Value]) -> Result<String, ExportError> {
-    row[0].as_i64().and_then(iso_utc).ok_or_else(|| invalid("t_ms is not a valid time"))
+    row[0]
+        .as_i64()
+        .and_then(iso_utc)
+        .ok_or_else(|| invalid("t_ms is not a valid time"))
 }
 
 /// Renders one or more sample tables as JSON Lines, one measurement per line.
@@ -100,10 +105,18 @@ pub fn render_samples(tables_json: Vec<String>) -> Result<String, ExportError> {
 
 /// Renders a route table (`t_ms`, `latitude`, `longitude`, optional `altitude_m`) as GPX.
 #[uniffi::export]
-pub fn render_gpx(name: String, activity: String, route_json: String) -> Result<String, ExportError> {
+pub fn render_gpx(
+    name: String,
+    activity: String,
+    route_json: String,
+) -> Result<String, ExportError> {
     let table = SampleTable::parse(&route_json)?;
-    let lat = table.column("latitude").ok_or_else(|| invalid("no latitude field"))?;
-    let lon = table.column("longitude").ok_or_else(|| invalid("no longitude field"))?;
+    let lat = table
+        .column("latitude")
+        .ok_or_else(|| invalid("no latitude field"))?;
+    let lon = table
+        .column("longitude")
+        .ok_or_else(|| invalid("no longitude field"))?;
     let alt = table.column("altitude_m");
 
     let mut out = String::from(
@@ -112,7 +125,11 @@ pub fn render_gpx(name: String, activity: String, route_json: String) -> Result<
          \x20 <trk>\n",
     );
     let _ = writeln!(out, "    <name>{}</name>", escape_xml(&name));
-    let _ = writeln!(out, "    <type>{}</type>\n    <trkseg>", escape_xml(&activity));
+    let _ = writeln!(
+        out,
+        "    <type>{}</type>\n    <trkseg>",
+        escape_xml(&activity)
+    );
     for row in &table.rows {
         let (Some(lat), Some(lon)) = (row[lat].as_f64(), row[lon].as_f64()) else {
             return Err(invalid("a route point has no position"));

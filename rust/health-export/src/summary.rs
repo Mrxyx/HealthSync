@@ -13,8 +13,10 @@ type Data = Map<String, Value>;
 /// sleep towards the day it ended on, and everything else towards the day it started.
 #[uniffi::export]
 pub fn render_day_summary(date: String, records: Vec<HealthRecord>) -> Result<String, ExportError> {
-    let day = NaiveDate::parse_from_str(&date, "%Y-%m-%d")
-        .map_err(|_| ExportError::InvalidDate { value: date.clone() })?;
+    let day =
+        NaiveDate::parse_from_str(&date, "%Y-%m-%d").map_err(|_| ExportError::InvalidDate {
+            value: date.clone(),
+        })?;
 
     let mut records = records;
     records.sort_by_key(|r| r.start_ms);
@@ -33,7 +35,10 @@ pub fn render_day_summary(date: String, records: Vec<HealthRecord>) -> Result<St
         }
     }
 
-    if let Some(steps) = of_kind("steps").filter_map(|(_, d)| number(d, "count")).reduce(|a, b| a + b) {
+    if let Some(steps) = of_kind("steps")
+        .filter_map(|(_, d)| number(d, "count"))
+        .reduce(|a, b| a + b)
+    {
         let _ = write!(out, "\n## Steps\n\n- {steps:.0} steps\n");
     }
 
@@ -80,8 +85,17 @@ fn write_sleep(out: &mut String, record: &HealthRecord, data: &Data) -> Result<(
 fn write_workout(out: &mut String, record: &HealthRecord, data: &Data) -> Result<(), ExportError> {
     let (start, end) = (record.start()?, record.end()?);
     let seconds = number(data, "duration_s").unwrap_or((end - start).num_seconds() as f64);
-    let activity = data.get("type").and_then(Value::as_str).unwrap_or("workout").replace('_', " ");
-    let _ = write!(out, "- {} {activity}, {}", start.format("%H:%M"), duration(seconds));
+    let activity = data
+        .get("type")
+        .and_then(Value::as_str)
+        .unwrap_or("workout")
+        .replace('_', " ");
+    let _ = write!(
+        out,
+        "- {} {activity}, {}",
+        start.format("%H:%M"),
+        duration(seconds)
+    );
 
     // One line per workout, so a title with line breaks cannot break the list.
     if let Some(title) = data.get("title").and_then(Value::as_str) {
@@ -113,7 +127,9 @@ fn write_heart_rate<'a>(out: &mut String, records: impl Iterator<Item = &'a Data
     let (mut low, mut high) = (f64::INFINITY, f64::NEG_INFINITY);
     let (mut total, mut count) = (0.0, 0.0);
     for data in records {
-        let Some(mean) = number(data, "mean_bpm") else { continue };
+        let Some(mean) = number(data, "mean_bpm") else {
+            continue;
+        };
         let samples = number(data, "sample_count").unwrap_or(1.0).max(1.0);
         total += mean * samples;
         count += samples;

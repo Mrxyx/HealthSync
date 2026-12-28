@@ -2,6 +2,7 @@ package com.healthsync.export
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.os.Bundle
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import java.io.IOException
@@ -57,7 +58,8 @@ class DocumentTreeFolder(
         val cursor = resolver.query(
             DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId),
             arrayOf(Document.COLUMN_DISPLAY_NAME, Document.COLUMN_DOCUMENT_ID),
-            null, null, null
+            null as Bundle?,
+            null
         ) ?: throw IOException("Cannot list the export folder")
         cursor.use { while (it.moveToNext()) names[it.getString(0)] = it.getString(1) }
         names

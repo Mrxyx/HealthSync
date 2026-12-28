@@ -31,7 +31,10 @@ pub struct HealthRecord {
 
 impl HealthRecord {
     pub(crate) fn invalid(&self, reason: impl Into<String>) -> ExportError {
-        ExportError::InvalidRecord { id: self.id.clone(), reason: reason.into() }
+        ExportError::InvalidRecord {
+            id: self.id.clone(),
+            reason: reason.into(),
+        }
     }
 
     fn local(&self, ms: i64) -> Result<DateTime<FixedOffset>, ExportError> {
