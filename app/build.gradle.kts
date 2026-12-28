@@ -30,6 +30,7 @@ android {
         }
 
         // The Rust library is only built for ARM phones
+        resourceConfigurations += listOf("zh", "en")
         ndk.abiFilters += listOf("arm64-v8a", "armeabi-v7a")
 
         // Strava OAuth Configuration - values loaded from local.properties or Gradle/system properties
@@ -65,6 +66,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -97,7 +99,12 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            // Only read by Kotlin reflection and the coroutine debugger, which the app does not use
+            excludes += listOf("/kotlin/**", "DebugProbesKt.bin", "/META-INF/*.version", "/META-INF/**/*.kotlin_module")
         }
+        // Compressed inside the APK: a smaller download, unpacked by Android at install
+        jniLibs.useLegacyPackaging = true
+        dex.useLegacyPackaging = true
     }
 }
 
@@ -119,33 +126,34 @@ val buildRustLibraries by tasks.registering(Exec::class) {
     )
 }
 
+// The library built for this computer: the unit tests load it, and UniFFI reads it.
+val buildRustForHost by tasks.registering(Exec::class) {
+    workingDir(rustCrate)
+    commandLine("cargo", "build", "--locked")
+}
+
 // UniFFI reads the finished library and writes the Kotlin code that calls it.
+// It needs the symbol names, which the Android libraries leave out to save space.
 val generateRustBindings by tasks.registering(Exec::class) {
-    dependsOn(buildRustLibraries)
-    inputs.dir(rustLibraries)
+    dependsOn(buildRustForHost)
+    inputs.dir(rustCrate.dir("src"))
     inputs.file(rustCrate.file("uniffi.toml"))
     outputs.dir(rustBindings)
     workingDir(rustCrate)
     commandLine(
         "cargo", "run", "--quiet", "--locked", "--features", "bindgen", "--bin", "uniffi-bindgen", "--",
-        "generate", rustLibraries.get().file("arm64-v8a/libhealth_export.so").asFile.path,
+        "generate", rustCrate.file("target/debug/" + System.mapLibraryName("health_export")).asFile.path,
         "--language", "kotlin", "--no-format",
         "--out-dir", rustBindings.get().asFile.path
     )
 }
 
 tasks.named("preBuild") {
-    dependsOn(generateRustBindings)
-}
-
-// Unit tests run on the computer, so they need the Rust library built for it.
-val buildRustForTests by tasks.registering(Exec::class) {
-    workingDir(rustCrate)
-    commandLine("cargo", "build", "--locked")
+    dependsOn(generateRustBindings, buildRustLibraries)
 }
 
 tasks.withType<Test>().configureEach {
-    dependsOn(buildRustForTests)
+    dependsOn(buildRustForHost)
     // Robolectric needs this to close files on JDK 17
     jvmArgs("--add-opens=java.base/java.io=ALL-UNNAMED")
     systemProperty("jna.library.path", rustCrate.dir("target/debug").asFile.path)

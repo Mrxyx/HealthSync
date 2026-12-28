@@ -27,5 +27,8 @@ thiserror = "2"
 uniffi = "0.33"
 
 [profile.release]
+# Size matters more than speed: the library ships inside the app.
+opt-level = "z"
 lto = true
-strip = "debuginfo"
+codegen-units = 1
+strip = true

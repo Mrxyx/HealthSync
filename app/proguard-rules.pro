@@ -1,39 +1,25 @@
-# Add project specific ProGuard rules here.
+# Rules for shrinking the release build. Hilt, Room, WorkManager, Compose, OkHttp and
+# the Samsung Health SDK bring their own rules, so only the rest is listed here.
 
-# Keep Samsung Health Data SDK classes
--keep class com.samsung.android.sdk.health.** { *; }
+-keepattributes Signature,InnerClasses,EnclosingMethod,Exceptions,*Annotation*
+
+# Samsung Health Data SDK
 -dontwarn com.samsung.android.sdk.health.**
 
-# Keep Strava API models
+# Strava API models are filled by Gson, which finds fields by name
 -keep class com.healthsync.strava.api.** { *; }
 
 # Rust export library: JNA finds these classes and fields by name
--keep class com.sun.jna.** { *; }
+-keep class com.sun.jna.* { *; }
+-keepclassmembers class * extends com.sun.jna.* { public *; }
 -keep class com.healthsync.export.rust.** { *; }
 -dontwarn java.awt.**
 
-# Retrofit
--keepattributes Signature
--keepattributes Exceptions
+# Retrofit 2.9 reads generic types that full-mode shrinking would otherwise remove
 -keepclassmembers,allowshrinking,allowobfuscation interface * {
     @retrofit2.http.* <methods>;
 }
-
-# Gson
--keepattributes Signature
--keepattributes *Annotation*
--keep class com.google.gson.** { *; }
--keep class * extends com.google.gson.TypeAdapter
--keep class * implements com.google.gson.TypeAdapterFactory
--keep class * implements com.google.gson.JsonSerializer
--keep class * implements com.google.gson.JsonDeserializer
-
-# Room
--keep class * extends androidx.room.RoomDatabase
--keep @androidx.room.Entity class *
--dontwarn androidx.room.paging.**
-
-# Hilt
--keep class dagger.hilt.** { *; }
--keep class javax.inject.** { *; }
--keep class * extends dagger.hilt.android.internal.managers.ComponentSupplier { *; }
+-if interface * { @retrofit2.http.* <methods>; }
+-keep,allowobfuscation interface <1>
+-keep,allowobfuscation,allowshrinking class kotlin.coroutines.Continuation
+-keep,allowobfuscation,allowshrinking class retrofit2.Response
