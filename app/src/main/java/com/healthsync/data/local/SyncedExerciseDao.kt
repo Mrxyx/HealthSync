@@ -47,7 +47,4 @@ interface SyncedExerciseDao {
     
     @Query("DELETE FROM synced_exercises WHERE samsungHealthId = :id")
     suspend fun deleteExercise(id: String)
-    
-    @Query("SELECT COUNT(*) FROM synced_exercises WHERE syncStatus = :status")
-    suspend fun countByStatus(status: SyncStatus): Int
 }

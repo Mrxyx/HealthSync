@@ -1,26 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary">#FF6200EE</color>
-    <color name="primary_variant">#FF3700B3</color>
-    <color name="secondary">#FF03DAC6</color>
-    <color name="secondary_variant">#FF018786</color>
-    <color name="background">#FF121212</color>
-    <color name="surface">#FF1E1E1E</color>
-    <color name="error">#FFCF6679</color>
-    <color name="on_primary">#FFFFFFFF</color>
-    <color name="on_secondary">#FF000000</color>
-    <color name="on_background">#FFFFFFFF</color>
-    <color name="on_surface">#FFFFFFFF</color>
-    <color name="on_error">#FF000000</color>
-    
-    <!-- Samsung Health Brand Color -->
-    <color name="samsung_health">#FF1428A0</color>
-    
-    <!-- Strava Brand Color -->
-    <color name="strava">#FFFC4C02</color>
-    
-    <!-- Status Colors -->
-    <color name="status_pending">#FFFFC107</color>
-    <color name="status_synced">#FF4CAF50</color>
-    <color name="status_error">#FFF44336</color>
+    <color name="primary">#FF1F6B52</color>
+    <color name="window_background">#FFF4F6F5</color>
 </resources>

@@ -5,12 +5,14 @@ import com.healthsync.data.model.ExerciseData
 import com.healthsync.data.model.ExerciseType
 import com.healthsync.data.model.TrackPoint
 import com.samsung.android.sdk.health.data.HealthDataStore
+import com.samsung.android.sdk.health.data.data.ChangeType
 import com.samsung.android.sdk.health.data.data.HealthDataPoint
 import com.samsung.android.sdk.health.data.data.entries.ExerciseLocation
 import com.samsung.android.sdk.health.data.data.entries.ExerciseLog
 import com.samsung.android.sdk.health.data.data.entries.ExerciseSession
 import com.samsung.android.sdk.health.data.request.DataType
 import com.samsung.android.sdk.health.data.request.DataTypes
+import com.samsung.android.sdk.health.data.request.InstantTimeFilter
 import com.samsung.android.sdk.health.data.request.LocalTimeFilter
 import com.samsung.android.sdk.health.data.request.Ordering
 import java.time.Duration
@@ -40,10 +42,8 @@ class SamsungHealthRepository @Inject constructor(
         startTime: LocalDateTime,
         endTime: LocalDateTime
     ): Result<List<ExerciseData>> {
-        val dataStore = connectionManager.getDataStore()
-            ?: return Result.failure(SamsungHealthException("Not connected to Samsung Health"))
-
         return try {
+            val dataStore = connectionManager.requireDataStore()
             val exercises = readExercisesFromStore(dataStore, startTime, endTime)
             Log.i(tag, "Read ${exercises.size} exercises from Samsung Health")
             Result.success(exercises)
@@ -53,34 +53,71 @@ class SamsungHealthRepository @Inject constructor(
         }
     }
     
-    /**
-     * Read exercises from the data store
-     * 
-     * Note: This method needs to be implemented based on your specific SDK version.
-     * The Samsung Health Data SDK API may vary between versions.
-     */
     private suspend fun readExercisesFromStore(
         dataStore: HealthDataStore,
         startTime: LocalDateTime,
         endTime: LocalDateTime
     ): List<ExerciseData> {
         val exercises = mutableListOf<ExerciseData>()
-        var pageToken: String? = null
+        forEachPage(dataStore, startTime, endTime) { page ->
+            exercises += page.flatMap { toExercises(it, withTrack = true) }
+        }
+        return exercises
+    }
 
+    /**
+     * Read exercises newest first, without their tracks, and hand over each page as it arrives
+     */
+    suspend fun readExerciseList(
+        startTime: LocalDateTime,
+        endTime: LocalDateTime,
+        onPage: suspend (List<ExerciseData>) -> Unit
+    ) {
+        forEachPage(connectionManager.requireDataStore(), startTime, endTime) { page ->
+            onPage(page.flatMap { toExercises(it, withTrack = false) })
+        }
+    }
+
+    /**
+     * Read only the exercises added or edited since [since], without their tracks
+     */
+    suspend fun readChangedExercises(since: Instant): List<ExerciseData> {
+        val dataStore = connectionManager.requireDataStore()
+        val exercises = mutableListOf<ExerciseData>()
+        var pageToken: String? = null
+        do {
+            val builder = DataTypes.EXERCISE.changedDataRequestBuilder
+                .setChangeTimeFilter(InstantTimeFilter.since(since))
+                .setPageSize(PAGE_SIZE)
+            pageToken?.let { builder.setPageToken(it) }
+
+            val response = dataStore.readChanges(builder.build())
+            response.dataList.filter { it.changeType == ChangeType.UPSERT }.forEach { change ->
+                exercises += toExercises(change.upsertDataPoint, withTrack = false)
+            }
+            pageToken = response.pageToken
+        } while (!pageToken.isNullOrEmpty())
+        return exercises
+    }
+
+    private suspend fun forEachPage(
+        dataStore: HealthDataStore,
+        startTime: LocalDateTime,
+        endTime: LocalDateTime,
+        onPage: suspend (List<HealthDataPoint>) -> Unit
+    ) {
+        var pageToken: String? = null
         do {
             val builder = DataTypes.EXERCISE.readDataRequestBuilder
                 .setLocalTimeFilter(LocalTimeFilter.of(startTime, endTime))
                 .setOrdering(Ordering.DESC)
-                .setPageSize(200)
-
+                .setPageSize(PAGE_SIZE)
             pageToken?.let { builder.setPageToken(it) }
 
             val response = dataStore.readData(builder.build())
-            exercises += response.dataList.flatMap { toExercises(it) }
+            onPage(response.dataList)
             pageToken = response.pageToken
         } while (!pageToken.isNullOrEmpty())
-
-        return exercises
     }
 
     /**
@@ -103,22 +140,7 @@ class SamsungHealthRepository @Inject constructor(
         return "${type.displayName} $timeStr"
     }
 
-    /**
-     * Get exercises from the last N days that haven't been synced yet
-     */
-    suspend fun getUnsyncedExercises(
-        days: Int = 365,
-        syncedIds: Set<String>
-    ): Result<List<ExerciseData>> {
-        val endTime = LocalDateTime.now()
-        val startTime = endTime.minusDays(days.toLong())
-
-        return readExercises(startTime, endTime).map { exercises ->
-            exercises.filter { it.id !in syncedIds }
-        }
-    }
-
-    private fun toExercises(dataPoint: HealthDataPoint): List<ExerciseData> {
+    private fun toExercises(dataPoint: HealthDataPoint, withTrack: Boolean): List<ExerciseData> {
         val predefinedType = dataPoint.getValue(DataType.ExerciseType.EXERCISE_TYPE)
         val sessions = dataPoint.getValue(DataType.ExerciseType.SESSIONS) ?: emptyList()
         val customTitle = dataPoint.getValueOrDefault(DataType.ExerciseType.CUSTOM_TITLE, "")
@@ -139,7 +161,7 @@ class SamsungHealthRepository @Inject constructor(
                 calories = session.calories,
                 avgHeartRate = session.meanHeartRate?.roundToInt(),
                 maxHeartRate = session.maxHeartRate?.roundToInt(),
-                trackPoints = buildTrackPoints(session)
+                trackPoints = if (withTrack) buildTrackPoints(session) else emptyList()
             )
         }
     }
@@ -234,5 +256,10 @@ class SamsungHealthRepository @Inject constructor(
 
             else -> ExerciseType.OTHER
         }
+    }
+
+    private companion object {
+        /** Entries carry their whole GPS track, so small pages show the first results sooner. */
+        const val PAGE_SIZE = 30
     }
 }

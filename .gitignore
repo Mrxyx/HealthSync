@@ -4,6 +4,9 @@ build/
 !gradle/wrapper/gradle-wrapper.jar
 local.properties
 
+# Rust
+rust/**/target/
+
 # IDE
 .idea/
 *.iml

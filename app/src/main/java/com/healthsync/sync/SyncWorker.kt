@@ -10,8 +10,10 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.healthsync.data.local.SettingsRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
 
 /**
@@ -21,12 +23,14 @@ import java.util.concurrent.TimeUnit
 class SyncWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted workerParams: WorkerParameters,
-    private val syncManager: SyncManager
+    private val syncManager: SyncManager,
+    private val settingsRepository: SettingsRepository
 ) : CoroutineWorker(context, workerParams) {
 
     private val tag = "SyncWorker"
 
     override suspend fun doWork(): Result {
+        if (settingsRepository.samsungConnected.first() == false) return Result.success()
         Log.i(tag, "Starting automatic sync")
 
         return try {
