@@ -108,7 +108,7 @@ rustup target add aarch64-linux-android armv7-linux-androideabi
 cargo install cargo-ndk
 ```
 
-还需要在 Android Studio 的 SDK Manager 中安装 NDK（建议 r28 或更高版本）。
+构建使用 JDK 17。还需要在 Android Studio 的 SDK Manager 中安装 NDK（建议 r28 或更高版本）。
 
 ### 6. 构建项目
 

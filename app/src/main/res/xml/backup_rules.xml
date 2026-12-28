@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
     <include domain="sharedpref" path="." />
-    <exclude domain="no_backup" path="." />
     <include domain="database" path="." />
     <!-- Health data stays out of backups; the app can read it again. -->
     <exclude domain="database" path="health_records.db" />
